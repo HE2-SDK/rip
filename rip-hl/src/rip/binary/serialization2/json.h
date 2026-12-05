@@ -338,7 +338,7 @@ namespace rip::binary {
 				return obj;
 			}
 
-			if constexpr (obj.refl.is_weak()) {
+			if constexpr (std::decay_t<decltype(obj.refl)>::is_weak()) {
 				auto* obj = yyjson_mut_obj(doc);
 				knownPtr.weakPtrs.push_back(obj);
 				return obj;

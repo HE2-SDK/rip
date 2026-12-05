@@ -193,7 +193,7 @@ namespace rip::binary {
 				return;
 			}
 
-			if constexpr (obj.refl.is_weak()) {
+			if constexpr (std::decay_t<decltype(obj.refl)>::is_weak()) {
 				knownPtr.weakPtrs.push_back(backend.tellp());
 				backend.write(offset_t<void>{});
 			}
