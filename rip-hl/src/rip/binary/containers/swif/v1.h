@@ -193,7 +193,8 @@ namespace rip::binary::containers::swif::v1 {
 		}
 
 		void writeEndChunk() {
-			chunk_ostream<SRS_END_CHUNK_HEADER> chunkStream{ "SEND", *this, {} };
+			stream.write(SRS_CHUNK_HEADER{ "SEND", 0 });
+			stream.write_padding(16);
 		}
 
 	public:

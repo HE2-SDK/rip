@@ -32,6 +32,8 @@ std::map<std::string, std::string> rflClassByExt{
 	{ ".occ", "OcclusionCapsuleList" },
 };
 
+std::string Config::resolvedRflClass{};
+
 auto extByResourceType = reverse_map(resourceTypeByExt);
 
 std::optional<ResourceType> getResourceTypeByExtension(const std::filesystem::path& file) {

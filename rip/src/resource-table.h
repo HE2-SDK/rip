@@ -67,9 +67,7 @@
 //	template<> struct canonical<testres::impl::TestRes2> { using type = testres::TestRes2; };
 //}
 
-static std::string globalRflClass{};
-
-inline std::string get_rfl_class() { return globalRflClass; }
+inline std::string get_rfl_class() { return Config::resolvedRflClass; }
 
 namespace rip::cli::convert {
 	template <size_t N>

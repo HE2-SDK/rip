@@ -48,6 +48,7 @@ struct Config {
 	std::filesystem::path hedgesetTemplate{};
 	AddressingMode addressingMode{ AddressingMode::_64 };
 	std::optional<std::string> rflClass{};
+	static std::string resolvedRflClass;
 
 	ResourceType getResourceType() const;
 	Format getInputFormat() const;
