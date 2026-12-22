@@ -32,6 +32,7 @@ namespace rip::serialization::hson_internal {
 				std::optional<std::array<float, 3>> scale{};
 				std::optional<bool> isEditorVisible{};
 				std::optional<bool> isExcluded{};
+				std::optional<unsigned int> classId{};
 				std::optional<Replication> replication{};
 				std::optional<Parameters> parameters{};
 			};
@@ -81,6 +82,10 @@ namespace rip::serialization::hson_internal {
 		}
 
 		namespace sobj {
+			struct Reference {
+				::rfl::Rename<"$ref", std::string> ref{};
+			};
+
 			struct ObjectTransformData {
 				std::array<float, 3> position;
 				std::array<float, 3> rotation;
@@ -115,7 +120,7 @@ namespace rip::serialization::hson_internal {
 				unsigned int objectTypeCount;
 				std::vector<ObjectTypeData> objectTypes;
 				int bvh;
-				std::vector<ObjectData> objects;
+				std::vector<std::variant<ObjectData, Reference>> objects;
 				unsigned int objectCount;
 				unsigned int bvhNodeCount;
 				unsigned int objectInstanceCount;

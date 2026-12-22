@@ -21,6 +21,7 @@ namespace rip::serialization {
 		};
 
 		inline reflections::sobj::ObjectData convertHsonToSobjObject(const std::string& id, const reflections::hson::Object& object, const std::vector<reflections::hson::Object>& objects) {
+			const auto* classId = getObjectProperty<unsigned int>(object, objects, [](const reflections::hson::Object& o) -> const std::optional<unsigned int>&{ return o.classId; });
 			const auto* replication = getObjectProperty<reflections::hson::Replication>(object, objects, [](const reflections::hson::Object& o) -> const std::optional<reflections::hson::Replication>&{ return o.replication; });
 			const auto* params = getObjectProperty<reflections::hson::Parameters>(object, objects, [](const reflections::hson::Object& o) -> const std::optional<reflections::hson::Parameters>&{ return o.parameters; });
 
@@ -35,7 +36,7 @@ namespace rip::serialization {
 					.alignment = replication != nullptr && replication->alignment.has_value() ? replication->alignment.value() : "NONE",
 					.layout = replication != nullptr && replication->layout.has_value() ? replication->layout.value() : "FRONT",
 				},
-				.objectClassId = 0,
+				.objectClassId = classId != nullptr ? *classId : 0,
 				.bvhNode = 0,
 				.replicationInterval = replication != nullptr && replication->interval.has_value() ? replication->interval.value() : 10.0f,
 				.m_distance = static_cast<float>(rangeSpawning.get("rangeIn").value().to_double().value()),
@@ -59,60 +60,63 @@ namespace rip::serialization {
 
 			for (auto& type : data.objectTypes) {
 				for (auto idx : type.objectIndices) {
-					auto& obj = data.objects[idx];
-					//auto id = util::toGUID(ucsl::objectids::ObjectIdV1{ obj.id.id & 0x0000FFFF });
+					std::visit([&](auto&& obj) {
+						if constexpr (std::is_same_v<std::decay_t<decltype(obj)>, hson_internal::reflections::sobj::ObjectData>) {
+							::rfl::Object<::rfl::Generic> rangeSpawning{};
+							rangeSpawning["rangeIn"] = obj.m_distance;
+							rangeSpawning["rangeOut"] = obj.m_range;
 
-					::rfl::Object<::rfl::Generic> rangeSpawning{};
-					rangeSpawning["rangeIn"] = obj.m_distance;
-					rangeSpawning["rangeOut"] = obj.m_range;
+							::rfl::Object<::rfl::Generic> tags{};
+							tags["RangeSpawning"] = rangeSpawning;
 
-					::rfl::Object<::rfl::Generic> tags{};
-					tags["RangeSpawning"] = rangeSpawning;
+							if (obj.instances.size() > 1) {
+								result.push_back({
+									.id = obj.id,
+									.type = type.name,
+									.isExcluded = true,
+									.classId = obj.objectClassId,
+									.replication = hson_internal::reflections::hson::Replication{
+										.interval = obj.replicationInterval,
+										.alignment = obj.replicationFlags.alignment,
+										.layout = obj.replicationFlags.layout,
+									},
+									.parameters = hson_internal::reflections::hson::Parameters{
+										.tags = tags,
+										.parameters = { obj.spawnerData },
+									},
+								});
 
-					if (obj.instances.size() > 1) {
-						result.push_back({
-							.id = obj.id,
-							.type = type.name,
-							.isExcluded = true,
-							.replication = hson_internal::reflections::hson::Replication{
-								.interval = obj.replicationInterval,
-								.alignment = obj.replicationFlags.alignment,
-								.layout = obj.replicationFlags.layout,
-							},
-							.parameters = hson_internal::reflections::hson::Parameters{
-								.tags = tags,
-								.parameters = { obj.spawnerData },
-							},
-						});
+								for (auto& instance : obj.instances) {
+									result.push_back({
+										.id = util::toGUID(ucsl::objectids::ObjectIdV1{ mt() }),
+										.instanceOf = obj.id,
+										.position = instance.position,
+										.rotation = hson_internal::eulerToQuat(instance.rotation),
+									});
+								}
+							}
+							else {
+								auto& instance = obj.instances[0];
 
-						for (auto& instance : obj.instances) {
-							result.push_back({
-								.id = util::toGUID(ucsl::objectids::ObjectIdV1{ mt() }),
-								.instanceOf = obj.id,
-								.position = instance.position,
-								.rotation = hson_internal::eulerToQuat(instance.rotation),
-							});
+								result.push_back({
+									.id = obj.id,
+									.type = type.name,
+									.position = instance.position,
+									.rotation = hson_internal::eulerToQuat(instance.rotation),
+									.classId = obj.objectClassId,
+									.replication = hson_internal::reflections::hson::Replication{
+										.interval = obj.replicationInterval,
+										.alignment = obj.replicationFlags.alignment,
+										.layout = obj.replicationFlags.layout,
+									},
+									.parameters = hson_internal::reflections::hson::Parameters{
+										.tags = tags,
+										.parameters = { obj.spawnerData },
+									},
+								});
+							}
 						}
-					}
-					else {
-						auto& instance = obj.instances[0];
-
-						result.push_back({
-							.id = obj.id,
-							.type = type.name,
-							.position = instance.position,
-							.rotation = hson_internal::eulerToQuat(instance.rotation),
-							.replication = hson_internal::reflections::hson::Replication{
-								.interval = obj.replicationInterval,
-								.alignment = obj.replicationFlags.alignment,
-								.layout = obj.replicationFlags.layout,
-							},
-							.parameters = hson_internal::reflections::hson::Parameters{
-								.tags = tags,
-								.parameters = { obj.spawnerData },
-							},
-						});
-					}
+					}, data.objects[idx]);
 				}
 			}
 
@@ -181,7 +185,7 @@ namespace rip::serialization {
 				objType.second.objectIndexCount = objType.second.objectIndices.size();
 			}
 
-			std::vector<hson_internal::reflections::sobj::ObjectData> resultObjects{};
+			std::vector<std::variant<hson_internal::reflections::sobj::ObjectData, hson_internal::reflections::sobj::Reference>> resultObjects{};
 			std::ranges::copy(std::views::values(resultObjectsById) | std::views::transform([](hson_internal::SOBJObjectContext& ctx) { return ctx.object; }), std::back_inserter(resultObjects));
 
 			std::vector<hson_internal::reflections::sobj::ObjectTypeData> resultObjectTypes{};
