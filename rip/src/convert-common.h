@@ -38,7 +38,7 @@ namespace rip::cli::convert {
 		}
 		case Format::HSON: {
 			if constexpr (V::isHSONCompatible) {
-				std::ifstream ifs{ config.inputFile, std::ios::binary | std::ios::ate };
+				std::ifstream ifs{ config.inputFile };
 
 				return rip::serialization::hson<GI, typename V::resourceDef>::load(ifs);
 			}
@@ -88,7 +88,7 @@ namespace rip::cli::convert {
 		}
 		case Format::HSON: {
 			if constexpr (V::isHSONCompatible) {
-				std::ofstream ofs{ config.getOutputFile(), std::ios::binary | std::ios::trunc };
+				std::ofstream ofs{ config.getOutputFile(), std::ios::trunc };
 
 				rip::serialization::hson<GI, typename V::resourceDef>::save(ofs, model);
 			}

@@ -1217,6 +1217,15 @@ namespace rip::binary::accessors {
 			}
 		};
 		template<typename Refl>
+		class PrimitiveDataAccessor<Refl, ucsl::objectids::ObjectIdV0> : public Accessor<Refl> {
+		public:
+			using Accessor<Refl>::Accessor;
+
+			inline operator typename Refl::repr () const {
+				return util::fromGUID<typename Refl::repr>(yyjson_get_str(this->reference));
+			}
+		};
+		template<typename Refl>
 		class PrimitiveDataAccessor<Refl, ucsl::objectids::ObjectIdV1> : public Accessor<Refl> {
 		public:
 			using Accessor<Refl>::Accessor;

@@ -20,19 +20,28 @@ namespace rip::serialization {
 			std::string objType{};
 		};
 
-		inline reflections::sobj::ObjectData convertHsonToSobjObject(const reflections::hson::Object& object, const std::vector<reflections::hson::Object>& objects) {
-			const auto& params = *getObjectProperty<reflections::hson::Parameters>(object, objects, [](const reflections::hson::Object& o) -> const std::optional<reflections::hson::Parameters>&{ return o.parameters; });
-			const auto rangeSpawning = params.tags.value().get("RangeSpawning").value().to_object().value();
+		inline reflections::sobj::ObjectData convertHsonToSobjObject(const std::string& id, const reflections::hson::Object& object, const std::vector<reflections::hson::Object>& objects) {
+			const auto* replication = getObjectProperty<reflections::hson::Replication>(object, objects, [](const reflections::hson::Object& o) -> const std::optional<reflections::hson::Replication>&{ return o.replication; });
+			const auto* params = getObjectProperty<reflections::hson::Parameters>(object, objects, [](const reflections::hson::Object& o) -> const std::optional<reflections::hson::Parameters>&{ return o.parameters; });
+
+			if (params == nullptr)
+				throw std::runtime_error{ std::format("Object {} does not define parameters.", id) };
+
+			const auto rangeSpawning = params->tags.value().get("RangeSpawning").value().to_object().value();
 
 			return {
-				.id = object.id.value(),
+				.id = id,
+				.replicationFlags = {
+					.alignment = replication != nullptr && replication->alignment.has_value() ? replication->alignment.value() : "NONE",
+					.layout = replication != nullptr && replication->layout.has_value() ? replication->layout.value() : "FRONT",
+				},
 				.objectClassId = 0,
 				.bvhNode = 0,
-				.replicationInterval = 0.0f,
+				.replicationInterval = replication != nullptr && replication->interval.has_value() ? replication->interval.value() : 10.0f,
 				.m_distance = static_cast<float>(rangeSpawning.get("rangeIn").value().to_double().value()),
 				.m_range = static_cast<float>(rangeSpawning.get("rangeOut").value().to_double().value()),
 				.instances = {},
-				.spawnerData = params.parameters,
+				.spawnerData = params->parameters,
 			};
 		}
 	}
@@ -65,6 +74,11 @@ namespace rip::serialization {
 							.id = obj.id,
 							.type = type.name,
 							.isExcluded = true,
+							.replication = hson_internal::reflections::hson::Replication{
+								.interval = obj.replicationInterval,
+								.alignment = obj.replicationFlags.alignment,
+								.layout = obj.replicationFlags.layout,
+							},
 							.parameters = hson_internal::reflections::hson::Parameters{
 								.tags = tags,
 								.parameters = { obj.spawnerData },
@@ -88,6 +102,11 @@ namespace rip::serialization {
 							.type = type.name,
 							.position = instance.position,
 							.rotation = hson_internal::eulerToQuat(instance.rotation),
+							.replication = hson_internal::reflections::hson::Replication{
+								.interval = obj.replicationInterval,
+								.alignment = obj.replicationFlags.alignment,
+								.layout = obj.replicationFlags.layout,
+							},
 							.parameters = hson_internal::reflections::hson::Parameters{
 								.tags = tags,
 								.parameters = { obj.spawnerData },
@@ -136,13 +155,13 @@ namespace rip::serialization {
 						if (classObj == nullptr)
 							throw std::runtime_error{ std::format("Object {} refers to unknown class object {}.", objectId, classId) };
 
-						auto& objCtx = resultObjectsById[objectId] = { .object = hson_internal::convertHsonToSobjObject(*classObj, file.objects), .objType = *objType };
+						auto& objCtx = resultObjectsById[classId] = { .object = hson_internal::convertHsonToSobjObject(classId, *classObj, file.objects), .objType = *objType };
 
 						objCtx.object.instances.emplace_back(transform);
 					}
 				}
 				else {
-					auto& objCtx = resultObjectsById[objectId] = { .object = hson_internal::convertHsonToSobjObject(obj, file.objects), .objType = *objType };
+					auto& objCtx = resultObjectsById[objectId] = { .object = hson_internal::convertHsonToSobjObject(objectId, obj, file.objects), .objType = *objType };
 
 					objCtx.object.instances.emplace_back(transform);
 				}
@@ -168,14 +187,17 @@ namespace rip::serialization {
 			std::vector<hson_internal::reflections::sobj::ObjectTypeData> resultObjectTypes{};
 			std::ranges::copy(std::views::values(resultObjectTypesByName), std::back_inserter(resultObjectTypes));
 
+			unsigned int objectTypeCount{ static_cast<unsigned int>(resultObjectTypes.size()) };
+			unsigned int objectCount{ static_cast<unsigned int>(resultObjects.size()) };
+
 			hson_internal::reflections::sobj::SetObjectData data{
 				.magic = 0x534F424A,
 				.version = 1,
-				.objectTypeCount = static_cast<unsigned int>(resultObjectTypes.size()),
+				.objectTypeCount = objectTypeCount,
 				.objectTypes = std::move(resultObjectTypes),
 				.bvh = -1,
 				.objects = std::move(resultObjects),
-				.objectCount = static_cast<unsigned int>(resultObjects.size()),
+				.objectCount = objectCount,
 				.bvhNodeCount = 0,
 				.objectInstanceCount = objInstanceCount,
 			};

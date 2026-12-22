@@ -204,6 +204,12 @@ namespace rip::binary {
 			return res;
 		}
 
+		inline yyjson_mut_val* process_primitive_data(const ucsl::objectids::ObjectIdV0& obj) {
+			char guid[39];
+			util::toGUID(obj, guid);
+			return yyjson_mut_strcpy(doc, guid);
+		}
+
 		inline yyjson_mut_val* process_primitive_data(const ucsl::objectids::ObjectIdV1& obj) {
 			char guid[39];
 			util::toGUID(obj, guid);

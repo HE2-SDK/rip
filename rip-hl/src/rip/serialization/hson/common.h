@@ -10,6 +10,12 @@
 namespace rip::serialization::hson_internal {
 	namespace reflections {
 		namespace hson {
+			struct Replication {
+				std::optional<float> interval{};
+				std::optional<std::string> alignment{};
+				std::optional<std::string> layout{};
+			};
+
 			struct Parameters {
 				std::optional<::rfl::Object<::rfl::Generic>> tags{};
 				::rfl::ExtraFields<::rfl::Generic> parameters{};
@@ -26,6 +32,7 @@ namespace rip::serialization::hson_internal {
 				std::optional<std::array<float, 3>> scale{};
 				std::optional<bool> isEditorVisible{};
 				std::optional<bool> isExcluded{};
+				std::optional<Replication> replication{};
 				std::optional<Parameters> parameters{};
 			};
 
@@ -79,8 +86,14 @@ namespace rip::serialization::hson_internal {
 				std::array<float, 3> rotation;
 			};
 
+			struct ReplicationFlags {
+				std::string alignment;
+				std::string layout;
+			};
+
 			struct ObjectData {
 				std::string id;
+				ReplicationFlags replicationFlags;
 				unsigned int objectClassId;
 				unsigned int bvhNode;
 				float replicationInterval;
@@ -159,10 +172,10 @@ namespace rip::serialization::hson_internal {
 		if (!object.instanceOf.has_value())
 			return nullptr;
 
-		auto* parent = findObject(object.parentId.value(), objects);
+		auto* parent = findObject(object.instanceOf.value(), objects);
 
 		if (parent == nullptr)
-			throw std::runtime_error{ std::format("unable to get properties for object {}: can't find parent object {}", object.id.value(), object.parentId.value()) };
+			throw std::runtime_error{ std::format("unable to get properties for object {}: can't find prototype object {}", object.id.value(), object.instanceOf.value()) };
 
 		return getObjectProperty<T>(*parent, objects, std::forward<decltype(f)>(f));
 	}

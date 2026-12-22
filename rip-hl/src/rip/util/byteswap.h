@@ -85,6 +85,9 @@ namespace rip::util {
 		byteswap_deep(value.b);
 		byteswap_deep(value.a);
 	}
+	template<> inline void byteswap_deep(ucsl::objectids::ObjectIdV0& value) noexcept {
+		byteswap_deep(value.id);
+	}
 	template<> inline void byteswap_deep(ucsl::objectids::ObjectIdV1& value) noexcept {
 		byteswap_deep(value.id);
 	}
